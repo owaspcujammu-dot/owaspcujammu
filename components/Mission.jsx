@@ -7,7 +7,7 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import { missionPoints, siteConfig } from '@/lib/site';
+import { missionPoints } from '@/lib/site';
 import GridBackdrop from './GridBackdrop';
 import Reveal from './Reveal';
 import SectionHeading from './SectionHeading';
@@ -37,12 +37,8 @@ export default function Mission() {
                   Become a member
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </a>
-                <a
-                  href={siteConfig.community.discord}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-ghost"
-                >
+                {/* Via the Join section, so the membership form comes first. */}
+                <a href="#join" className="btn-ghost">
                   Join our Discord
                 </a>
               </div>

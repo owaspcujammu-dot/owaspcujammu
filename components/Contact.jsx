@@ -1,13 +1,30 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertCircle, CheckCircle2, Loader2, Mail, MapPin, Send } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, CheckCircle2, Loader2, Mail, MapPin, Send } from 'lucide-react';
 import { siteConfig } from '@/lib/site';
 import Reveal from './Reveal';
 import SectionHeading from './SectionHeading';
 import { socialIcons, socialLabels } from './SocialIcons';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** The query Google Form from lib/site.js; empty means the built-in form is used. */
+const QUERY_FORM = siteConfig.forms?.query || '';
+
+/** Google Forms render their compact embedded layout with `embedded=true`. */
+function embedUrl(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname === 'docs.google.com' && parsed.pathname.includes('/forms/')) {
+      parsed.searchParams.set('embedded', 'true');
+      return parsed.toString();
+    }
+  } catch {
+    /* not a full URL - use it as given */
+  }
+  return url;
+}
 
 const INITIAL_VALUES = { name: '', email: '', roll: '', message: '', website: '' };
 
@@ -113,8 +130,38 @@ export default function Contact() {
         />
 
         <div className="mt-14 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-          {/* Form */}
+          {/* Form: the query Google Form when one is set, otherwise the built-in form */}
           <Reveal>
+            {QUERY_FORM ? (
+              <div className="card overflow-hidden p-2 sm:p-3">
+                <iframe
+                  src={embedUrl(QUERY_FORM)}
+                  title="Send the chapter a query"
+                  loading="lazy"
+                  className="block h-[880px] w-full rounded-xl border-0 bg-white"
+                />
+                <p className="muted px-3 pb-2 pt-3 text-[12.5px]">
+                  Form not loading?{' '}
+                  <a
+                    href={QUERY_FORM}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-accent-500 underline-offset-4 hover:underline"
+                  >
+                    Open it in a new tab
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>{' '}
+                  or email{' '}
+                  <a
+                    href={`mailto:${siteConfig.email}`}
+                    className="font-semibold text-accent-500 underline-offset-4 hover:underline"
+                  >
+                    {siteConfig.email}
+                  </a>
+                  .
+                </p>
+              </div>
+            ) : (
             <form onSubmit={onSubmit} noValidate className="card p-6 sm:p-8">
               <div className="grid gap-5 sm:grid-cols-2">
                 <Field id="name" label="Full name" error={errors.name}>
@@ -246,6 +293,7 @@ export default function Contact() {
                 ) : null}
               </div>
             </form>
+            )}
           </Reveal>
 
           {/* Details */}

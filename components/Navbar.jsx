@@ -84,8 +84,6 @@ export default function Navbar() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [menuOpen]);
 
-  const closeMenu = useCallback(() => setMenuOpen(false), []);
-
   /*
    * Scroll to a section ourselves rather than letting the browser follow the
    * anchor, because the native jump is unreliable here:
@@ -210,10 +208,10 @@ export default function Navbar() {
         <div className="flex items-center gap-2">
           <ThemeToggle />
 
+          {/* Goes to the Join section, where the membership form comes first. */}
           <a
-            href={siteConfig.community.whatsapp}
-            target="_blank"
-            rel="noopener noreferrer"
+            href="#join"
+            onClick={(event) => goToSection(event, '#join')}
             className="btn-primary hidden !px-5 !py-2.5 sm:inline-flex"
           >
             Join Us
@@ -281,10 +279,8 @@ export default function Navbar() {
               })}
               <li className="mt-2">
                 <a
-                  href={siteConfig.community.whatsapp}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={closeMenu}
+                  href="#join"
+                  onClick={(event) => goToSection(event, '#join')}
                   className="btn-primary w-full"
                 >
                   Join the community

@@ -164,12 +164,8 @@ export default function Hero() {
             {...fadeUp(0.38)}
             className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row"
           >
-            <a
-              href={siteConfig.community.whatsapp}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-primary w-full sm:w-auto"
-            >
+            {/* Goes to the Join section, where the membership form comes first. */}
+            <a href="#join" className="btn-primary w-full sm:w-auto">
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               Join Us
             </a>
