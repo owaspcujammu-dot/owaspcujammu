@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowUpRight, CheckCircle2, ClipboardList, X } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, X } from 'lucide-react';
+import { formEmbedUrl } from '@/lib/forms';
 import { siteConfig } from '@/lib/site';
 import GridBackdrop from './GridBackdrop';
 import Reveal from './Reveal';
@@ -41,11 +42,13 @@ const FORM_URL = siteConfig.forms?.membership || '';
 const REGISTERED_KEY = 'owasp-cuj-registered';
 
 /*
- * A card opens a dialog that sends the visitor to the membership form in a new
- * tab (the form collects verified emails, so it needs a Google sign-in, which
- * does not work inside an embedded frame). Once they confirm they submitted
- * it, the channel link appears. This is a soft gate: it cannot check that the
- * form was really submitted, and the links still ship to the browser.
+ * A card opens the membership form in a dialog; the channel link appears once
+ * the form is submitted. Google reloads the embedded form to show its
+ * "response recorded" page, so a second load of the frame means it was
+ * submitted (the form is a single page - a multi-section form would reload
+ * between sections too). The form must not require a Google sign-in (e.g.
+ * verified email collection), which does not work inside a frame. This is a
+ * soft gate: the links still ship to the browser.
  */
 
 function CardBody({ channel }) {
@@ -72,7 +75,7 @@ function CardBody({ channel }) {
 const cardClass = 'card card-hover group flex h-full w-full flex-col p-6 text-left sm:p-7';
 
 function RegisterDialog({ channel, submitted, onSubmitted, onClose, closeRef }) {
-  const [formOpened, setFormOpened] = useState(false);
+  const loads = useRef(0);
 
   return (
     <motion.div
@@ -89,7 +92,7 @@ function RegisterDialog({ channel, submitted, onSubmitted, onClose, closeRef }) 
         role="dialog"
         aria-modal="true"
         aria-labelledby="register-dialog-title"
-        className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-[rgb(var(--border))] bg-[rgb(var(--bg))] shadow-card sm:rounded-2xl"
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-[rgb(var(--border))] bg-[rgb(var(--bg))] shadow-card sm:rounded-2xl"
       >
         <div className="flex items-center justify-between gap-4 border-b border-[rgb(var(--border))] px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
@@ -101,7 +104,7 @@ function RegisterDialog({ channel, submitted, onSubmitted, onClose, closeRef }) 
                 {submitted ? `You're registered` : `Join the ${channel.name}`}
               </p>
               <p className="muted text-[12.5px]">
-                {submitted ? 'Your link is ready below.' : 'Register first, then your link appears.'}
+                {submitted ? 'Your link is ready below.' : 'A few quick details first, then your link appears.'}
               </p>
             </div>
           </div>
@@ -135,53 +138,27 @@ function RegisterDialog({ channel, submitted, onSubmitted, onClose, closeRef }) 
             </a>
           </div>
         ) : (
-          <div className="px-6 py-8">
-            <ol className="space-y-5">
-              <li className="flex gap-3">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-500/10 text-[13px] font-bold text-accent-500 ring-1 ring-accent-500/20">
-                  1
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">Fill in the membership form</p>
-                  <p className="muted mt-1 text-[13.5px] leading-relaxed">
-                    It opens in a new tab. Sign in with Google, fill it in and press Submit.
-                  </p>
-                  <a
-                    href={FORM_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => setFormOpened(true)}
-                    className={`${formOpened ? 'btn-ghost' : 'btn-primary'} mt-4 w-full touch-manipulation`}
-                  >
-                    <ClipboardList className="h-4 w-4" aria-hidden="true" />
-                    {formOpened ? 'Open the form again' : 'Open the membership form'}
-                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                </div>
-              </li>
-              <li className="flex gap-3">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-500/10 text-[13px] font-bold text-accent-500 ring-1 ring-accent-500/20">
-                  2
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">Come back here for your link</p>
-                  <p className="muted mt-1 text-[13.5px] leading-relaxed">
-                    {formOpened
-                      ? 'Submitted the form? Tap below to get your link.'
-                      : 'Already registered before? You can go straight to your link.'}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={onSubmitted}
-                    className={`${formOpened ? 'btn-primary' : 'btn-ghost'} mt-4 w-full touch-manipulation`}
-                  >
-                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                    {formOpened ? "I've submitted - show my link" : "I've already registered"}
-                  </button>
-                </div>
-              </li>
-            </ol>
-          </div>
+          <>
+            <iframe
+              src={formEmbedUrl(FORM_URL)}
+              title="OWASP CUJ membership form"
+              className="block h-[72vh] min-h-0 w-full shrink border-0 bg-white"
+              onLoad={() => {
+                loads.current += 1;
+                if (loads.current >= 2) onSubmitted();
+              }}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[rgb(var(--border))] px-5 py-3 text-[12.5px]">
+              <span className="muted">Already filled this form before?</span>
+              <button
+                type="button"
+                onClick={onSubmitted}
+                className="touch-manipulation font-semibold text-accent-500 underline-offset-4 hover:underline"
+              >
+                Show the link
+              </button>
+            </div>
+          </>
         )}
       </div>
     </motion.div>
