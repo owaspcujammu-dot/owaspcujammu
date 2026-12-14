@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { ArrowUpRight, CheckCircle2, ClipboardList, Lock } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowUpRight, CheckCircle2, ClipboardList, X } from 'lucide-react';
 import { siteConfig } from '@/lib/site';
 import GridBackdrop from './GridBackdrop';
 import Reveal from './Reveal';
@@ -33,19 +34,22 @@ const expectations = [
   'Bring curiosity; we will cover the tooling',
 ];
 
+/** The membership Google Form from lib/site.js. Empty: the cards link straight to the channels. */
+const FORM_URL = siteConfig.forms?.membership || '';
+
 /** Remembers on this device that the visitor has registered. */
 const REGISTERED_KEY = 'owasp-cuj-registered';
 
 /*
- * The community links unlock after the membership form. This is a soft gate:
- * it asks people to register first, but the links still ship to the browser,
- * so it does not keep a determined visitor out. With no form link set in
- * lib/site.js the links simply show, as before.
+ * A card opens a dialog that sends the visitor to the membership form in a new
+ * tab (the form collects verified emails, so it needs a Google sign-in, which
+ * does not work inside an embedded frame). Once they confirm they submitted
+ * it, the channel link appears. This is a soft gate: it cannot check that the
+ * form was really submitted, and the links still ship to the browser.
  */
-const FORM_URL = siteConfig.forms?.membership || '';
 
-function ChannelCard({ channel, locked }) {
-  const body = (
+function CardBody({ channel }) {
+  return (
     <>
       <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent-500/10 text-accent-500 ring-1 ring-accent-500/20">
         <channel.Icon className="h-5 w-5" />
@@ -54,65 +58,184 @@ function ChannelCard({ channel, locked }) {
       <h3 className="mt-5 font-display text-lg font-bold tracking-tight">{channel.name}</h3>
       <p className="muted mt-2.5 flex-1 text-[14.5px] leading-relaxed">{channel.blurb}</p>
 
-      {locked ? (
-        <span className="muted mt-6 inline-flex items-center gap-1.5 text-sm font-semibold">
-          <Lock className="h-4 w-4" aria-hidden="true" />
-          Unlocks after you register
-        </span>
-      ) : (
-        <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-500">
-          {channel.action}
-          <ArrowUpRight
-            className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-            aria-hidden="true"
-          />
-        </span>
-      )}
+      <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-500">
+        {channel.action}
+        <ArrowUpRight
+          className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+          aria-hidden="true"
+        />
+      </span>
     </>
   );
+}
 
-  if (locked) {
-    return (
-      <div aria-disabled="true" className="card flex h-full flex-col p-6 opacity-60 sm:p-7">
-        {body}
-      </div>
-    );
-  }
+const cardClass = 'card card-hover group flex h-full w-full flex-col p-6 text-left sm:p-7';
+
+function RegisterDialog({ channel, submitted, onSubmitted, onClose, closeRef }) {
+  const [formOpened, setFormOpened] = useState(false);
 
   return (
-    <a
-      href={channel.href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="card card-hover group flex h-full flex-col p-6 sm:p-7"
+    <motion.div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
-      {body}
-    </a>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="register-dialog-title"
+        className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-[rgb(var(--border))] bg-[rgb(var(--bg))] shadow-card sm:rounded-2xl"
+      >
+        <div className="flex items-center justify-between gap-4 border-b border-[rgb(var(--border))] px-5 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-500/10 text-accent-500 ring-1 ring-accent-500/20">
+              <channel.Icon className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <p id="register-dialog-title" className="truncate font-display text-base font-bold tracking-tight">
+                {submitted ? `You're registered` : `Join the ${channel.name}`}
+              </p>
+              <p className="muted text-[12.5px]">
+                {submitted ? 'Your link is ready below.' : 'Register first, then your link appears.'}
+              </p>
+            </div>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="grid h-9 w-9 shrink-0 touch-manipulation place-items-center rounded-full border border-[rgb(var(--border))] transition-colors hover:border-accent-500/50 hover:text-accent-500"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        {submitted ? (
+          <div className="flex flex-col items-center px-6 py-10 text-center">
+            <CheckCircle2 className="h-12 w-12 text-accent-500" aria-hidden="true" />
+            <p className="mt-4 font-display text-xl font-bold tracking-tight">Thanks for registering!</p>
+            <p className="muted mt-2 max-w-sm text-[14px] leading-relaxed">
+              Tap below to join. The other community link on this page is open for you too.
+            </p>
+            <a
+              href={channel.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primary mt-7 touch-manipulation"
+            >
+              <channel.Icon className="h-4 w-4" />
+              Open {channel.name}
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </a>
+          </div>
+        ) : (
+          <div className="px-6 py-8">
+            <ol className="space-y-5">
+              <li className="flex gap-3">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-500/10 text-[13px] font-bold text-accent-500 ring-1 ring-accent-500/20">
+                  1
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">Fill in the membership form</p>
+                  <p className="muted mt-1 text-[13.5px] leading-relaxed">
+                    It opens in a new tab. Sign in with Google, fill it in and press Submit.
+                  </p>
+                  <a
+                    href={FORM_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setFormOpened(true)}
+                    className={`${formOpened ? 'btn-ghost' : 'btn-primary'} mt-4 w-full touch-manipulation`}
+                  >
+                    <ClipboardList className="h-4 w-4" aria-hidden="true" />
+                    {formOpened ? 'Open the form again' : 'Open the membership form'}
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                </div>
+              </li>
+              <li className="flex gap-3">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-500/10 text-[13px] font-bold text-accent-500 ring-1 ring-accent-500/20">
+                  2
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">Come back here for your link</p>
+                  <p className="muted mt-1 text-[13.5px] leading-relaxed">
+                    {formOpened
+                      ? 'Submitted the form? Tap below to get your link.'
+                      : 'Already registered before? You can go straight to your link.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onSubmitted}
+                    className={`${formOpened ? 'btn-primary' : 'btn-ghost'} mt-4 w-full touch-manipulation`}
+                  >
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    {formOpened ? "I've submitted - show my link" : "I've already registered"}
+                  </button>
+                </div>
+              </li>
+            </ol>
+          </div>
+        )}
+      </div>
+    </motion.div>
   );
 }
 
 export default function Join() {
   const gated = Boolean(FORM_URL);
   const [registered, setRegistered] = useState(false);
+  const [active, setActive] = useState(null); // channel shown in the dialog
+  const [submitted, setSubmitted] = useState(false);
+  const closeRef = useRef(null);
+  const opener = useRef(null);
 
   useEffect(() => {
     try {
       if (window.localStorage.getItem(REGISTERED_KEY) === 'yes') setRegistered(true);
     } catch {
-      /* storage blocked (private mode etc.) - the visitor can still unlock below */
+      /* storage blocked (private mode etc.) - the form simply shows again */
     }
   }, []);
 
-  const markRegistered = () => {
+  const markRegistered = useCallback(() => {
+    setSubmitted(true);
     setRegistered(true);
     try {
       window.localStorage.setItem(REGISTERED_KEY, 'yes');
     } catch {
       /* nothing to do - unlocked for this visit regardless */
     }
-  };
+  }, []);
 
-  const locked = gated && !registered;
+  const close = useCallback(() => setActive(null), []);
+
+  /* While the dialog is open: lock the page, close on Escape, manage focus. */
+  useEffect(() => {
+    if (!active) return undefined;
+    const root = document.documentElement;
+    const scrollY = window.scrollY;
+    const previousOverflow = root.style.overflow;
+    root.style.overflow = 'hidden';
+    closeRef.current?.focus();
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') close();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    const returnTo = opener.current;
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      root.style.overflow = previousOverflow;
+      if (window.scrollY !== scrollY) window.scrollTo({ top: scrollY, behavior: 'instant' });
+      returnTo?.focus?.();
+    };
+  }, [active, close]);
 
   return (
     <section id="join" aria-labelledby="join-heading" className="relative py-24 sm:py-32">
@@ -128,79 +251,36 @@ export default function Join() {
             <SectionHeading
               id="join-heading"
               eyebrow="Join us"
-              title={gated ? 'Register, then join the community' : 'Two links between you and the community'}
+              title="Two links between you and the community"
               lede={
                 gated
-                  ? 'Fill in the short membership form first, then pick whichever channel you already live in. Both are active, moderated, and where every session gets announced first.'
+                  ? 'Pick whichever you already live in. The first time, we ask a few quick details before your link opens - both channels are moderated and get every session announcement first.'
                   : 'Pick whichever you already live in. Both are active, both are moderated, and both are where every session gets announced first.'
               }
               align="center"
             />
 
-            {gated ? (
-              <Reveal>
-                <div className="card mx-auto mt-12 max-w-3xl p-6 sm:p-7">
-                  <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-start gap-4">
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-500/10 text-accent-500 ring-1 ring-accent-500/20">
-                        {registered ? (
-                          <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-                        ) : (
-                          <ClipboardList className="h-5 w-5" aria-hidden="true" />
-                        )}
-                      </span>
-                      <div>
-                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-500">
-                          Step 1
-                        </p>
-                        <h3 className="mt-1 font-display text-lg font-bold tracking-tight">
-                          {registered ? 'You are registered' : 'Register with the chapter'}
-                        </h3>
-                        <p className="muted mt-1.5 text-[14px] leading-relaxed">
-                          {registered
-                            ? 'Thanks for registering. The community links below are open.'
-                            : 'A two-minute Google Form so we know who is joining. Submit it, come back here, and tap the button below.'}
-                        </p>
-                      </div>
-                    </div>
-
-                    <a
-                      href={FORM_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={registered ? 'btn-ghost shrink-0' : 'btn-primary shrink-0'}
-                    >
-                      {registered ? 'Open the form again' : 'Open the membership form'}
-                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                    </a>
-                  </div>
-
-                  {!registered ? (
-                    <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[rgb(var(--border))] pt-5">
-                      <button type="button" onClick={markRegistered} className="btn-ghost touch-manipulation">
-                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                        I&apos;ve submitted the form
-                      </button>
-                      <p className="muted text-[12.5px]">This unlocks the WhatsApp and Discord links.</p>
-                    </div>
-                  ) : null}
-                </div>
-              </Reveal>
-            ) : null}
-
-            {gated ? (
-              <p className="mx-auto mt-10 max-w-3xl text-center font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-500">
-                Step 2 &middot; Join a channel
-              </p>
-            ) : null}
-
-            <div
-              className={`mx-auto grid max-w-3xl gap-4 sm:grid-cols-2 ${gated ? 'mt-4' : 'mt-12'}`}
-              aria-live="polite"
-            >
+            <div className="mx-auto mt-12 grid max-w-3xl gap-4 sm:grid-cols-2">
               {channels.map((channel, index) => (
                 <Reveal key={channel.key} delay={index * 0.08} className="h-full">
-                  <ChannelCard channel={channel} locked={locked} />
+                  {gated && !registered ? (
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        opener.current = event.currentTarget;
+                        setSubmitted(false);
+                        setActive(channel);
+                      }}
+                      aria-haspopup="dialog"
+                      className={`${cardClass} touch-manipulation`}
+                    >
+                      <CardBody channel={channel} />
+                    </button>
+                  ) : (
+                    <a href={channel.href} target="_blank" rel="noopener noreferrer" className={cardClass}>
+                      <CardBody channel={channel} />
+                    </a>
+                  )}
                 </Reveal>
               ))}
             </div>
@@ -221,6 +301,19 @@ export default function Join() {
           </div>
         </div>
       </div>
+
+      <AnimatePresence>
+        {active ? (
+          <RegisterDialog
+            key="register"
+            channel={active}
+            submitted={submitted}
+            onSubmitted={markRegistered}
+            onClose={close}
+            closeRef={closeRef}
+          />
+        ) : null}
+      </AnimatePresence>
     </section>
   );
 }

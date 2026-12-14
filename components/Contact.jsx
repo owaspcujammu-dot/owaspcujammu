@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { AlertCircle, ArrowUpRight, CheckCircle2, Loader2, Mail, MapPin, Send } from 'lucide-react';
+import { formEmbedUrl } from '@/lib/forms';
 import { siteConfig } from '@/lib/site';
 import Reveal from './Reveal';
 import SectionHeading from './SectionHeading';
@@ -11,20 +12,6 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** The query Google Form from lib/site.js; empty means the built-in form is used. */
 const QUERY_FORM = siteConfig.forms?.query || '';
-
-/** Google Forms render their compact embedded layout with `embedded=true`. */
-function embedUrl(url) {
-  try {
-    const parsed = new URL(url);
-    if (parsed.hostname === 'docs.google.com' && parsed.pathname.includes('/forms/')) {
-      parsed.searchParams.set('embedded', 'true');
-      return parsed.toString();
-    }
-  } catch {
-    /* not a full URL - use it as given */
-  }
-  return url;
-}
 
 const INITIAL_VALUES = { name: '', email: '', roll: '', message: '', website: '' };
 
@@ -135,7 +122,7 @@ export default function Contact() {
             {QUERY_FORM ? (
               <div className="card overflow-hidden p-2 sm:p-3">
                 <iframe
-                  src={embedUrl(QUERY_FORM)}
+                  src={formEmbedUrl(QUERY_FORM)}
                   title="Send the chapter a query"
                   loading="lazy"
                   className="block h-[880px] w-full rounded-xl border-0 bg-white"
