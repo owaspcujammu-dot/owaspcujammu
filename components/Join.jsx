@@ -46,7 +46,7 @@ const REGISTERED_KEY = 'owasp-cuj-registered';
  * the form is submitted. Google reloads the embedded form to show its
  * "response recorded" page, so a second load of the frame means it was
  * submitted (the form is a single page - a multi-section form would reload
- * between sections too). The form must not require a Google sign-in (e.g.
+ * between sections too). The link only appears after a submission. The form must not require a Google sign-in (e.g.
  * verified email collection), which does not work inside a frame. This is a
  * soft gate: the links still ship to the browser.
  */
@@ -138,27 +138,15 @@ function RegisterDialog({ channel, submitted, onSubmitted, onClose, closeRef }) 
             </a>
           </div>
         ) : (
-          <>
-            <iframe
-              src={formEmbedUrl(FORM_URL)}
-              title="OWASP CUJ membership form"
-              className="block h-[72vh] min-h-0 w-full shrink border-0 bg-white"
-              onLoad={() => {
-                loads.current += 1;
-                if (loads.current >= 2) onSubmitted();
-              }}
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[rgb(var(--border))] px-5 py-3 text-[12.5px]">
-              <span className="muted">Already filled this form before?</span>
-              <button
-                type="button"
-                onClick={onSubmitted}
-                className="touch-manipulation font-semibold text-accent-500 underline-offset-4 hover:underline"
-              >
-                Show the link
-              </button>
-            </div>
-          </>
+          <iframe
+            src={formEmbedUrl(FORM_URL)}
+            title="OWASP CUJ membership form"
+            className="block h-[72vh] min-h-0 w-full shrink border-0 bg-white"
+            onLoad={() => {
+              loads.current += 1;
+              if (loads.current >= 2) onSubmitted();
+            }}
+          />
         )}
       </div>
     </motion.div>
