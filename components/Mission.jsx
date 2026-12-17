@@ -37,10 +37,6 @@ export default function Mission() {
                   Become a member
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </a>
-                {/* Via the Join section, so the membership form comes first. */}
-                <a href="#join" className="btn-ghost">
-                  Join our Discord
-                </a>
               </div>
             </Reveal>
           </div>
