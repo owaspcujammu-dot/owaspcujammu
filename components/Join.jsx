@@ -1,4 +1,7 @@
-import { ArrowUpRight, CheckCircle2 } from 'lucide-react';
+'use client';
+
+import { useEffect, useState } from 'react';
+import { ArrowUpRight, CheckCircle2, UserPlus } from 'lucide-react';
 import { formEmbedUrl } from '@/lib/forms';
 import { siteConfig } from '@/lib/site';
 import GridBackdrop from './GridBackdrop';
@@ -11,10 +14,27 @@ const expectations = [
   'Bring curiosity; we will cover the tooling',
 ];
 
-/** The membership Google Form from lib/site.js, shown right in this section. */
+/** The membership Google Form from lib/site.js. */
 const FORM_URL = siteConfig.forms?.membership || '';
 
+/*
+ * The form stays hidden until the visitor asks for it: the Join Us button
+ * here opens it, and so does every other "#join" link on the page (navbar,
+ * hero, footer, "Become a member") or arriving on /#join.
+ */
 export default function Join() {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!FORM_URL) return undefined;
+    if (window.location.hash === '#join') setOpen(true);
+    const onClick = (event) => {
+      if (event.target.closest?.('a[href="#join"]')) setOpen(true);
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, []);
+
   return (
     <section id="join" aria-labelledby="join-heading" className="relative py-24 sm:py-32">
       <div aria-hidden="true" className="container">
@@ -30,19 +50,33 @@ export default function Join() {
               id="join-heading"
               eyebrow="Join us"
               title="Become a member of the chapter"
-              lede="Fill in a few quick details below to register with OWASP CUJ."
+              lede={
+                open
+                  ? 'Fill in a few quick details below to register with OWASP CUJ.'
+                  : 'Registering takes a minute - a few quick details and you are in.'
+              }
               align="center"
             />
 
             <Reveal delay={0.08}>
-              <div className="mx-auto mt-12 max-w-2xl">
-                {FORM_URL ? (
+              <div className="mx-auto mt-10 max-w-2xl">
+                {!FORM_URL ? (
+                  <p className="muted text-center text-[14.5px]">
+                    Registrations open soon. Meanwhile, write to us at{' '}
+                    <a
+                      href={`mailto:${siteConfig.email}`}
+                      className="font-semibold text-accent-500 underline-offset-4 hover:underline"
+                    >
+                      {siteConfig.email}
+                    </a>
+                    .
+                  </p>
+                ) : open ? (
                   <>
                     <div className="card overflow-hidden p-2 sm:p-3">
                       <iframe
                         src={formEmbedUrl(FORM_URL)}
                         title="OWASP CUJ membership form"
-                        loading="lazy"
                         className="block h-[1150px] w-full rounded-xl border-0 bg-white"
                       />
                     </div>
@@ -60,16 +94,17 @@ export default function Join() {
                     </p>
                   </>
                 ) : (
-                  <p className="muted text-center text-[14.5px]">
-                    Registrations open soon. Meanwhile, write to us at{' '}
-                    <a
-                      href={`mailto:${siteConfig.email}`}
-                      className="font-semibold text-accent-500 underline-offset-4 hover:underline"
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setOpen(true)}
+                      aria-expanded={open}
+                      className="btn-primary touch-manipulation !px-8 !py-3.5 text-base"
                     >
-                      {siteConfig.email}
-                    </a>
-                    .
-                  </p>
+                      <UserPlus className="h-5 w-5" aria-hidden="true" />
+                      Join Us
+                    </button>
+                  </div>
                 )}
               </div>
             </Reveal>
